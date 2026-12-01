@@ -17,8 +17,10 @@ T = {
     "h1": "Programari xicotet per a consultes xicotetes.",
     "lead": "Cites per Telegram, factures des del mòbil i fitxes de pacients. Per a fisios, dentistes, psicòlegs i autònoms que volen menys pantalles i més temps amb la gent.",
     "cta1": "Vull provar-ho", "cta2": "Vore les eines",
-    "tools_h": "Tres peces, un mateix sòl.",
-    "tools_p": "Com les rajoles d'una cuina: cadascuna fa la seua faena i totes encaixen.",
+    "tools_h": "Cada producte, una baula.",
+    "tools_p": "Baula vol dir anella de cadena. Cada eina fa la seua faena i s'enganxa a la següent. Hui en són tres; la cadena va creixent.",
+    "chain": ["Cites", "Factures", "Consulta"], "more": "i més…",
+    "link": "Baula", "next_cta": "Proposa una baula →", "next_h": "La pròxima baula", "next_p": "Què et falta en la consulta? Conta-ho i potser és la pròxima peça.",
     "live": "En marxa", "pilot": "Pilot",
     "tools": [
       ("Cites per Telegram", "Els pacients trien dia i hora amb botons. Cada negoci té el seu bot i tot cau al teu Google Calendar."),
@@ -53,8 +55,10 @@ T = {
     "h1": "Software pequeño para consultas pequeñas.",
     "lead": "Citas por Telegram, facturas desde el móvil y fichas de pacientes. Para fisios, dentistas, psicólogos y autónomos que quieren menos pantallas y más tiempo con la gente.",
     "cta1": "Quiero probarlo", "cta2": "Ver las herramientas",
-    "tools_h": "Tres piezas, un mismo suelo.",
-    "tools_p": "Como las baldosas de una cocina: cada una hace su trabajo y todas encajan.",
+    "tools_h": "Cada producto, un eslabón.",
+    "tools_p": "Baula, en valenciano, es un eslabón de cadena. Cada herramienta hace su trabajo y se engancha a la siguiente. Hoy son tres; la cadena va creciendo.",
+    "chain": ["Citas", "Facturas", "Consulta"], "more": "y más…",
+    "link": "Eslabón", "next_cta": "Proponer un eslabón →", "next_h": "El próximo eslabón", "next_p": "¿Qué te falta en la consulta? Cuéntanoslo y quizá sea la próxima pieza.",
     "live": "En marcha", "pilot": "Piloto",
     "tools": [
       ("Citas por Telegram", "Tus pacientes eligen día y hora con botones. Cada negocio tiene su propio bot y todo cae en tu Google Calendar."),
@@ -171,16 +175,65 @@ def footer(t):
 """
 
 
+PETROL, SAGE, YELLOW = "#2A4652", "#6A9891", "#F8D754"
+
+
+def chain_svg(labels, vertical=False, cls="chain", dashed_last=True):
+    """Cadena de baules entrellaçades. L'última va en discontínua: la baula que vindrà."""
+    colors = [PETROL, SAGE, YELLOW, PETROL, SAGE]
+    sw, pad = 16, 12
+    if vertical:
+        w, h, rx, step = 230, 112, 56, 80
+    else:
+        w, h, rx, step = 200, 124, 62, 150
+    n = len(labels)
+    W = pad * 2 + (w if vertical else w + step * (n - 1))
+    H = pad * 2 + (h + step * (n - 1) if vertical else h)
+    defs, rings, over, texts = [], [], [], []
+    for i, lab in enumerate(labels):
+        x = pad + (0 if vertical else i * step)
+        y = pad + (i * step if vertical else 0)
+        last = dashed_last and i == n - 1
+        col = SAGE if last else colors[i % len(colors)]
+        dash = ' stroke-dasharray="18 14"' if last else ""
+        ring = (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="none" '
+                f'stroke="{col}" stroke-width="{sw}"{dash}/>')
+        delay = f' style="animation-delay:{i*0.12:.2f}s"'
+        rings.append(f'<g class="link"{delay}>{ring}</g>')
+        if i < n - 1:  # aquesta baula passa per damunt de la següent en un dels encreuaments
+            if vertical:
+                cx, cy, cw, ch = 0, y + step - sw, pad + w / 2, (h - step) + 2 * sw
+            else:
+                cx, cy, cw, ch = x + step - sw, 0, (w - step) + 2 * sw, pad + h / 2
+            defs.append(f'<clipPath id="{cls}-c{i}"><rect x="{cx}" y="{cy}" width="{cw}" height="{ch}"/></clipPath>')
+            over.append(f'<g class="link" clip-path="url(#{cls}-c{i})"{delay}>{ring}</g>')
+        tx, ty = x + w / 2, y + h / 2
+        fill = SAGE if last else PETROL
+        texts.append(f'<text class="link" x="{tx}" y="{ty}" text-anchor="middle" dominant-baseline="central" '
+                     f'fill="{fill}"{delay}>{lab}</text>')
+    return (f'<svg class="{cls}" viewBox="0 0 {W} {H}" width="{W}" height="{H}" aria-hidden="true">'
+            f'<defs>{"".join(defs)}</defs>{"".join(rings)}{"".join(over)}{"".join(texts)}</svg>')
+
+
+def ring_icon(color, dashed=False):
+    dash = ' stroke-dasharray="7 6"' if dashed else ""
+    return (f'<svg class="ring-icon" viewBox="0 0 60 40" width="60" height="40" aria-hidden="true">'
+            f'<rect x="4" y="4" width="52" height="32" rx="16" fill="none" stroke="{color}" stroke-width="7"{dash}/></svg>')
+
+
 def home(lang_key):
     t = T[lang_key]
-    tiles_cls = ["t1", "t2", "t1", "t2", "t3", "t2", "t1", "t2"]
-    tiles = "".join(f'<span class="{c}"></span>' for c in tiles_cls) + '<span class="empty"></span>'
-    tool_tiles = ["t1", "t2", "t3"]
+    labels = t["chain"] + [t["more"]]
+    chain = chain_svg(labels, vertical=True, cls="chain chain-hero")
+    icons = [PETROL, SAGE, YELLOW]
     tools = ""
     for i, (h, d) in enumerate(t["tools"]):
         pill = f'<span class="pill pill-yellow">{t["pilot"]}</span>' if i == 2 else f'<span class="pill">{t["live"]}</span>'
-        tools += f"""<article class="tool"><div class="tile-band {tool_tiles[i]}" aria-hidden="true"></div>
+        tools += f"""<article class="tool"><div class="tool-head">{ring_icon(icons[i])}<span class="tool-num">{t['link']} 0{i+1}</span></div>
 <div class="tool-body">{pill}<h3>{h}</h3><p>{d}</p></div></article>
+"""
+    tools += f"""<article class="tool tool-next"><div class="tool-head">{ring_icon(SAGE, True)}<span class="tool-num">{t['link']} 0{len(t['tools'])+1}</span></div>
+<div class="tool-body"><h3>{t['next_h']}</h3><p>{t['next_p']}</p><a class="next-link" href="#contacte">{t['next_cta']}</a></div></article>
 """
     steps = "".join(
         f'<li><p class="num">{n}</p><h3>{h}</h3><p>{d}</p></li>'
@@ -196,7 +249,7 @@ def home(lang_key):
 <p class="lead">{t['lead']}</p>
 <div class="btns"><a class="btn btn-solid" href="#contacte">{t['cta1']}</a><a class="btn btn-line" href="#eines">{t['cta2']}</a></div>
 </div>
-<div class="tiles" aria-hidden="true">{tiles}</div>
+<div class="hero-chain">{chain}</div>
 </div>
 </section>
 <div class="strip" aria-hidden="true"></div>
@@ -216,7 +269,7 @@ def home(lang_key):
 </section>
 <section id="dades" class="section data">
 <div class="wrap">
-<div class="t2" aria-hidden="true"></div>
+<div class="data-chain">{chain_svg(["", "", ""], vertical=True, cls="chain chain-data", dashed_last=False)}</div>
 <div class="data-text"><h2>{t['data_h']}</h2>{data_p}</div>
 </div>
 </section>
