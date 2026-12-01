@@ -179,40 +179,52 @@ PETROL, SAGE, YELLOW = "#2A4652", "#6A9891", "#F8D754"
 
 
 def chain_svg(labels, vertical=False, cls="chain", dashed_last=True):
-    """Cadena de baules entrellaçades. L'última va en discontínua: la baula que vindrà."""
+    """Cadena de baules entrellaçades, unides pel costat curt.
+    A cada unió, una baula passa per damunt per l'esquerra i l'altra per la dreta (amb un buit
+    del color del fons), perquè es veja que estan enganxades i no una damunt de l'altra.
+    L'última va en discontínua: la baula que vindrà."""
     colors = [PETROL, SAGE, YELLOW, PETROL, SAGE]
-    sw, pad = 16, 12
-    if vertical:
-        w, h, rx, step = 230, 112, 56, 80
-    else:
-        w, h, rx, step = 200, 124, 62, 150
+    bg, sw, gap, pad = "#F6F1E7", 16, 9, 20
+    w, h, rx, step = (140, 200, 70, 140) if vertical else (200, 124, 62, 150)
     n = len(labels)
     W = pad * 2 + (w if vertical else w + step * (n - 1))
     H = pad * 2 + (h + step * (n - 1) if vertical else h)
-    defs, rings, over, texts = [], [], [], []
-    for i, lab in enumerate(labels):
-        x = pad + (0 if vertical else i * step)
-        y = pad + (i * step if vertical else 0)
+    ring_xy = [(pad + (0 if vertical else i * step), pad + (i * step if vertical else 0)) for i in range(n)]
+
+    def ring(i, stroke=None, width=None, dash=True):
+        x, y = ring_xy[i]
         last = dashed_last and i == n - 1
-        col = SAGE if last else colors[i % len(colors)]
-        dash = ' stroke-dasharray="18 14"' if last else ""
-        ring = (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="none" '
-                f'stroke="{col}" stroke-width="{sw}"{dash}/>')
-        delay = f' style="animation-delay:{i*0.12:.2f}s"'
-        rings.append(f'<g class="link"{delay}>{ring}</g>')
-        if i < n - 1:  # aquesta baula passa per damunt de la següent en un dels encreuaments
-            if vertical:
-                cx, cy, cw, ch = 0, y + step - sw, pad + w / 2, (h - step) + 2 * sw
+        col = stroke or (SAGE if last else colors[i % len(colors)])
+        d = ' stroke-dasharray="18 14"' if (last and dash and not stroke) else ""
+        return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="none" '
+                f'stroke="{col}" stroke-width="{width or sw}"{d}/>')
+
+    def delay(i):
+        return f' style="animation-delay:{i*0.12:.2f}s"'
+
+    defs, base, weave, texts = [], [], [], []
+    for i, lab in enumerate(labels):
+        base.append(f'<g class="link"{delay(i)}>{ring(i)}</g>')
+        x, y = ring_xy[i]
+        if i < n - 1:
+            m = sw + gap
+            if vertical:   # zona de solapament: de y+step a y+h
+                z = (x - m, y + step - m, w + 2 * m, (h - step) + 2 * m)
+                left = (z[0], z[1], z[2] / 2, z[3]); right = (z[0] + z[2] / 2, z[1], z[2] / 2, z[3])
             else:
-                cx, cy, cw, ch = x + step - sw, 0, (w - step) + 2 * sw, pad + h / 2
-            defs.append(f'<clipPath id="{cls}-c{i}"><rect x="{cx}" y="{cy}" width="{cw}" height="{ch}"/></clipPath>')
-            over.append(f'<g class="link" clip-path="url(#{cls}-c{i})"{delay}>{ring}</g>')
-        tx, ty = x + w / 2, y + h / 2
-        fill = SAGE if last else PETROL
-        texts.append(f'<text class="link" x="{tx}" y="{ty}" text-anchor="middle" dominant-baseline="central" '
-                     f'fill="{fill}"{delay}>{lab}</text>')
+                z = (x + step - m, y - m, (w - step) + 2 * m, h + 2 * m)
+                left = (z[0], z[1], z[2], z[3] / 2); right = (z[0], z[1] + z[3] / 2, z[2], z[3] / 2)
+            for k, (rect, top) in enumerate([(left, i), (right, i + 1)]):
+                cid = f'{cls.split()[-1]}-{i}-{k}'
+                defs.append(f'<clipPath id="{cid}"><rect x="{rect[0]}" y="{rect[1]}" width="{rect[2]}" height="{rect[3]}"/></clipPath>')
+                weave.append(f'<g class="link" clip-path="url(#{cid})"{delay(i + 1)}>'
+                             f'{ring(top, stroke=bg, width=sw + 2 * gap)}{ring(top)}</g>')
+        last = dashed_last and i == n - 1
+        if lab:
+            texts.append(f'<text class="link" x="{x + w / 2}" y="{y + h / 2}" text-anchor="middle" '
+                         f'dominant-baseline="central" fill="{SAGE if last else PETROL}"{delay(i)}>{lab}</text>')
     return (f'<svg class="{cls}" viewBox="0 0 {W} {H}" width="{W}" height="{H}" aria-hidden="true">'
-            f'<defs>{"".join(defs)}</defs>{"".join(rings)}{"".join(over)}{"".join(texts)}</svg>')
+            f'<defs>{"".join(defs)}</defs>{"".join(base)}{"".join(weave)}{"".join(texts)}</svg>')
 
 
 def ring_icon(color, dashed=False):
